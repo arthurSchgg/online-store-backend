@@ -1,177 +1,176 @@
 # Lojinha da Kátia — Backend
 
-Backend REST do site **Lojinha da Kátia**: vitrine digital, experiências interativas, espaço das velas e administração de conteúdo. O objetivo é apresentar ofertas e estimular conversas pelo WhatsApp. **Não existe carrinho, checkout, cobrança, pedido persistido nem agendamento automático no MVP. Há controle de estoque quantitativo e movimentações com histórico no backend; disponibilidade de produtos precisa ser confirmada em cada solicitação.**
+REST backend for the **Lojinha da Kátia** website: digital storefront, interactive experiences, candle space, and content administration. The goal is to showcase offers and encourage WhatsApp conversations. **There is no cart, checkout, billing, persisted order, or automatic scheduling in the MVP. Quantitative inventory control and movement history exist in the backend; product availability must be confirmed on each request.**
 
-## Tecnologias
+## Technologies
 
 Java 21 • Spring Boot 3.5.7 • Spring MVC • Spring Data JPA/Hibernate • PostgreSQL • Flyway • Jakarta Validation • Spring Security • OpenAPI/Swagger • Maven • JUnit/MockMvc.
 
-## Estrutura
+## Structure
 
 ```text
 src/main/java/br/com/lojinhadakatia/
 ├── LojaOnlineApplication.java
-├── catalog/       # Produtos, marcas, categorias, fotos, busca e filtros
-├── store/         # Contatos e informações oficiais da loja
-├── experience/    # Quizzes, perguntas, alternativas e resultados
-├── offering/      # Velas artesanais, oficinas e locações
-├── content/       # Blocos e seções institucionais publicáveis
-├── campaign/      # Banners e destaques com período de publicação
-├── security/      # Sessão, CSRF, recuperação de senha/e-mail e notificações
-└── shared/        # OpenAPI e respostas de erro ProblemDetail
+├── catalog/       # Products, brands, categories, photos, search, and filters
+├── store/         # Official store contacts and information
+├── experience/    # Quizzes, questions, options, and results
+├── offering/      # Artisanal candles, workshops, and rentals
+├── content/       # Publishable institutional blocks and sections
+├── campaign/      # Banners and highlights with publication windows
+├── security/      # Session, CSRF, password/email recovery, and notifications
+└── shared/        # OpenAPI and ProblemDetail error responses
 
 src/main/resources/
 ├── application.yml
-└── db/migration/  # Migrações Flyway versionadas (incluem V13–V15)
+└── db/migration/  # Versioned Flyway migrations (includes V13–V15)
 
-src/test/          # Testes MockMvc/JPA/H2 e PostgreSQL real em CI
-docs/              # Contratos, operações, segurança, testes e Git Flow
+src/test/          # MockMvc/JPA/H2 tests and real PostgreSQL in CI
+docs/              # Contracts, operations, security, tests, and Git Flow
 ```
 
-Cada domínio usa `controller` (HTTP), `dto` (contratos), `entity` (persistência), `repository` (Spring Data JPA) e `service` (regras de negócio). As entidades **não** são serializadas diretamente nas respostas.
+Each domain uses `controller` (HTTP), `dto` (contracts), `entity` (persistence), `repository` (Spring Data JPA), and `service` (business rules). Entities are **not** serialized directly in responses.
 
-## Execução local e staging (sem nuvem)
+## Local Execution and Staging (No Cloud)
 
-Existem duas configurações Docker independentes: **local HTTP em 127.0.0.1** e **staging HTTPS em localhost**. Elas utilizam bancos e volumes PostgreSQL diferentes. O Dockerfile compila o Spring Boot internamente com Maven/Java 21.
+There are two independent Docker setups: **local HTTP on 127.0.0.1** and **staging HTTPS on localhost**. They use separate PostgreSQL databases and volumes. The Dockerfile builds Spring Boot internally with Maven/Java 21.
 
 **Local:**
 
 ```bash
 cp .env.example .env
-# Edite .env e troque as senhas de exemplo.
+# Edit .env and replace the example passwords.
 docker compose --env-file .env -f compose.yaml up --build -d
 ```
 
 - API: `http://localhost:8080/actuator/health`
-- Swagger (apenas local): `http://localhost:8080/swagger-ui.html`
+- Swagger (local only): `http://localhost:8080/swagger-ui.html`
 
 **Staging:**
 
 ```bash
 cp .env.staging.example .env.staging
-# Defina senhas exclusivas para staging.
+# Set unique passwords for staging.
 docker compose --env-file .env.staging -f compose.staging.yaml up --build -d
 ```
 
 - API: `https://localhost:8443/actuator/health`
-- HTTPS usa autoridade certificadora local do Caddy; confie explicitamente no certificado antes de acessar no navegador. Consulte o guia para exportar o certificado e verificar com `curl --cacert`.
-- Porta publicada somente em `127.0.0.1`; backend/PostgreSQL não ficam expostos e o Swagger está desativado.
+- HTTPS uses Caddy's local certificate authority; explicitly trust the certificate before accessing in a browser. See the guide to export the certificate and verify with `curl --cacert`.
+- Port published only on `127.0.0.1`; backend/PostgreSQL are not exposed and Swagger is disabled.
 
-Consulte **[docs/LOCAL-STAGING.md](docs/LOCAL-STAGING.md)** para os ambientes locais. A implantação de revisão no Render usa Neon e uma branch de deploy separada; o bundle administrativo versionado é construído a partir do repositório frontend e servido na mesma origem da API. Veja [docs/ADMIN-SAME-ORIGIN.md](docs/ADMIN-SAME-ORIGIN.md).
+See **[docs/LOCAL-STAGING.md](docs/LOCAL-STAGING.md)** for local environments. Review deployment on Render uses Neon and a separate deploy branch; the versioned admin bundle is built from the frontend repository and served on the same origin as the API. See [docs/ADMIN-SAME-ORIGIN.md](docs/ADMIN-SAME-ORIGIN.md).
 
-**Consulta real de preços e categorias:** `GET /api/v1/products` aceita `q`, `brandId`, `categoryId`, `available`, `maxPrice`, `sort=recent|name|price-asc|price-desc`, `page` e `size`. A ordenação por preço usa a promoção vigente e pagina no banco. O preço deve ser reconfirmado no WhatsApp, pois pode mudar entre visitas.
+**Real price and category queries:** `GET /api/v1/products` accepts `q`, `brandId`, `categoryId`, `available`, `maxPrice`, `sort=recent|name|price-asc|price-desc`, `page`, and `size`. Price sorting uses the active promotion and paginates in the database. Prices must be reconfirmed on WhatsApp, as they may change between visits.
 
-## Endpoints públicos
+## Public Endpoints
 
-| Método | Rota | Função |
+| Method | Route | Purpose |
 |---|---|---|
-| GET | `/api/v1/products` | Produtos publicados, busca e filtros |
-| GET | `/api/v1/products/{id}` | Detalhes do produto publicado |
-| GET | `/api/v1/products/{id}/related` | Produtos publicados relacionados por marca/categoria |
-| GET | `/api/v1/products/{id}/whatsapp` | Link contextualizado para WhatsApp |
-| GET | `/api/v1/brands` | Marcas ativas |
-| GET | `/api/v1/categories` | Categorias ativas |
-| GET | `/api/v1/store` | Contato e dados institucionais |
-| GET | `/api/v1/experiences` | Quizzes publicados |
-| GET | `/api/v1/experiences/{id}` | Perguntas e alternativas |
-| POST | `/api/v1/experiences/{id}/evaluate` | Avaliação anônima |
-| GET | `/api/v1/offerings` | Velas, oficinas e locações |
-| GET | `/api/v1/offerings/{id}` | Detalhes de oferta |
-| GET | `/api/v1/offerings/{id}/whatsapp` | Link contextualizado para WhatsApp |
-| GET | `/api/v1/content-sections` | Conteúdo institucional publicado |
-| GET | `/api/v1/campaigns` | Banners ativos |
+| GET | `/api/v1/products` | Published products, search, and filters |
+| GET | `/api/v1/products/{id}` | Published product details |
+| GET | `/api/v1/products/{id}/related` | Related published products by brand/category |
+| GET | `/api/v1/products/{id}/whatsapp` | Contextualized WhatsApp link |
+| GET | `/api/v1/brands` | Active brands |
+| GET | `/api/v1/categories` | Active categories |
+| GET | `/api/v1/store` | Contact and institutional info |
+| GET | `/api/v1/experiences` | Published quizzes |
+| GET | `/api/v1/experiences/{id}` | Questions and options |
+| POST | `/api/v1/experiences/{id}/evaluate` | Anonymous evaluation |
+| GET | `/api/v1/offerings` | Candles, workshops, and rentals |
+| GET | `/api/v1/offerings/{id}` | Offering details |
+| GET | `/api/v1/offerings/{id}/whatsapp` | Contextualized WhatsApp link |
+| GET | `/api/v1/content-sections` | Published institutional content |
+| GET | `/api/v1/campaigns` | Active banners |
 
-Filtros de produtos: `q`, `brandId`, `categoryId`, `available`, `page`, `size` (máximo 50). Ofertas aceitam `type=CANDLE|WORKSHOP|RENTAL`.
+Product filters: `q`, `brandId`, `categoryId`, `available`, `page`, `size` (max 50). Offerings accept `type=CANDLE|WORKSHOP|RENTAL`.
 
-**Preço a confirmar:** a revisão da issue #190 usa `priceStatus=ON_REQUEST` e preço nulo em vez do antigo zero técnico. Esses itens podem ficar na vitrine, mas não podem liberar WhatsApp de produto; não participam de teto de preço e ficam após preços conhecidos na ordenação. A migração V18 precisa ser homologada e aplicada somente em release autorizada. V19 acrescenta índice de busca por categoria.
+**Price on request:** the issue #190 revision uses `priceStatus=ON_REQUEST` and a null price instead of the old technical zero. These items can appear in the storefront, but cannot unlock product WhatsApp links; they are excluded from price caps and appear after known prices when sorting. Migration V18 must be verified and applied only in an authorized release. V19 adds a category search index.
 
-## Endpoints de administração
+## Admin Endpoints
 
-Todas as rotas usam o prefixo `/api/v1/admin` e exigem **ADMIN** por sessão HTTP segura e proteção CSRF. A proprietária faz login pelo endpoint `/api/v1/auth/login`; o painel deve compartilhar a mesma origem da API:
+All routes use the `/api/v1/admin` prefix and require **ADMIN** via secure HTTP session and CSRF protection. The owner logs in via `/api/v1/auth/login`; the panel must share the same origin as the API:
 
-- `/products`: GET/POST e GET/PUT/DELETE por ID;
-- `/brands` e `/categories`: POST, PUT e desativação por DELETE;
-- `/store`: PUT de contatos e dados públicos;
-- `/experiences`: GET/POST e GET/PUT/DELETE por ID;
-- `/offerings`: GET/POST e GET/PUT/DELETE por ID;
-- `/content-sections`: GET/POST e PUT/DELETE por ID;
-- `/campaigns`: GET/POST e PUT/DELETE por ID.
+- `/products`: GET/POST and GET/PUT/DELETE by ID;
+- `/brands` and `/categories`: POST, PUT, and deactivation via DELETE;
+- `/store`: PUT for contacts and public info;
+- `/experiences`: GET/POST and GET/PUT/DELETE by ID;
+- `/offerings`: GET/POST and GET/PUT/DELETE by ID;
+- `/content-sections`: GET/POST and PUT/DELETE by ID;
+- `/campaigns`: GET/POST and PUT/DELETE by ID.
 
-Para integrar o formulário HTML/JavaScript, consulte [docs/SECURITY.md](docs/SECURITY.md), que contém o fluxo de obtenção do CSRF, login por formulário, chamadas autenticadas e logout. O frontend administrativo e a API devem estar sob a **mesma origem**, ainda que em repositórios separados.
+To integrate the HTML/JavaScript form, see [docs/SECURITY.md](docs/SECURITY.md), which covers CSRF token retrieval, form login, authenticated requests, and logout. The admin frontend and the API must be on the **same origin**, even when hosted in separate repositories.
 
-**Nunca publique o painel sem HTTPS.** A autenticação por sessão foi aprovada, mas limites de tentativas, configuração de hospedagem, operação e homologação ainda precisam de validação.
+**Never publish the admin panel without HTTPS.** Session authentication has been approved, but rate limits, hosting setup, operations, and staging verification still require validation.
 
-## Testes
+## Tests
 
 ```bash
 mvn clean verify
 ```
 
-Os testes locais rápidos usam H2. O workflow GitHub Actions executa Maven/JaCoCo (gate de cobertura >=80%), integração com PostgreSQL real, testes com Mailpit SMTP, backup/restauração em banco descartável e staging HTTPS via Docker/Caddy, incluindo autenticação, CSRF, recuperação e alteração de e-mail. Veja [docs/TESTING.md](docs/TESTING.md) e [docs/phase-1-evidence-review-2026-11-09.md](docs/phase-1-evidence-review-2026-11-09.md).
+Fast local tests use H2. The GitHub Actions workflow runs Maven/JaCoCo (coverage gate >=80%), real PostgreSQL integration, Mailpit SMTP tests, backup/restore on a disposable database, and HTTPS staging via Docker/Caddy, including authentication, CSRF, recovery, and email change. See [docs/TESTING.md](docs/TESTING.md) and [docs/phase-1-evidence-review-2026-11-09.md](docs/phase-1-evidence-review-2026-11-09.md).
 
-## Especificação em consolidação (não aprovada)
+## Specification Under Consolidation (Not Approved)
 
-Os documentos abaixo são a **especificação normativa ainda não aprovada**. Parte dos recursos já está implementada e testada em `develop`, mas requisitos, IDs RN e decisões formais continuam sujeitos à auditoria. Não tratar ausência de homologação como ausência de implementação.
+The documents below represent the **normative specification not yet approved**. Part of the features are already implemented and tested in `develop`, but requirements, RN IDs, and formal decisions remain subject to audit. Do not treat lack of formal sign-off as lack of implementation.
 
-- [Inventário das regras de negócio](docs/business-rules.md)
-- [Requisitos funcionais e não funcionais](docs/requirements.md)
-- [Arquitetura de referência e divergências](docs/architecture.md)
-- [Sete fases e critérios de aceitação](docs/development-phases.md)
-- [GitHub Projects, issues e Git Flow](docs/github-workflow.md)
-- [Políticas de segurança consolidadas](docs/security.md)
-- [Operação, backups e incidentes](docs/operations.md)
-- [Matriz inicial de rastreabilidade](docs/traceability.md)
-- [Auditoria de consistência e bloqueios](docs/consistency-audit.md)
-- [Inventário preliminar do código (sem diagnóstico formal)](docs/preliminary-code-inventory.md)
-- [Lote 1 — Fundação e segurança](docs/github-standardization/batch-01-foundation.md)
-- [Lote 2 — Catálogo e estoque](docs/github-standardization/batch-02-catalog.md)
-- [Lote 3 — Promoções e WhatsApp](docs/github-standardization/batch-03-promotions.md)
-- [Lote 4 — Experiências interativas](docs/github-standardization/batch-04-experiences.md)
-- [Lote 5 — Velas, oficinas e locações](docs/github-standardization/batch-05-offerings.md)
-- [Lote 6 — Conteúdo e frontend público](docs/github-standardization/batch-06-frontend.md)
-- [Lote 7 — Administração e qualidade](docs/github-standardization/batch-07-administration.md)
-- [Issue #79 — Consolidação e aprovação técnica](https://github.com/arthurSchgg/loja-online/issues/79)
-- [Visão do projeto e diferenças do briefing](docs/vision.md)
-- [Casos de uso e diagrama](docs/use-cases.md)
-- [Modelo de dados e dicionário inicial](docs/data-model.md)
-- [Contrato REST existente e evolução proposta](docs/api-contract-proposal.md)
-- [Design System e Motion Design provisórios](docs/ui-design-system.md)
-- [Plano de testes e homologação](docs/test-plan.md)
-- [Diagnóstico técnico atualizado da Fase 1 (NÃO APROVADO)](docs/phase-1-diagnostic.md)
-- [Matriz atualizada de evidências — 2026-11-09](docs/phase-1-evidence-review-2026-11-09.md)
-- [Checklist de transição, aprovação e sete lotes](docs/authorization-handoff-checklist.md)
-- [Autorização AUTH-001 — NÃO AUTORIZADA](https://github.com/arthurSchgg/loja-online/issues/80)
-- [Gate atual de qualidade e evidências de CI](docs/phase-1-evidence-review-2026-11-09.md)
-- [Plano de preenchimento dos campos GitHub Projects](docs/project-board-plan.md)
-- [Relatório final de preparação para revisão](docs/review-handoff.md)
-- [Equivalência e preservação da documentação inicial](docs/legacy-baseline-crosswalk.md)
+- [Business rules inventory](docs/business-rules.md)
+- [Functional and non-functional requirements](docs/requirements.md)
+- [Reference architecture and divergences](docs/architecture.md)
+- [Seven phases and acceptance criteria](docs/development-phases.md)
+- [GitHub Projects, issues, and Git Flow](docs/github-workflow.md)
+- [Consolidated security policies](docs/security.md)
+- [Operations, backups, and incidents](docs/operations.md)
+- [Initial traceability matrix](docs/traceability.md)
+- [Consistency audit and blockers](docs/consistency-audit.md)
+- [Preliminary code inventory (no formal diagnosis)](docs/preliminary-code-inventory.md)
+- [Batch 1 — Foundation and security](docs/github-standardization/batch-01-foundation.md)
+- [Batch 2 — Catalog and inventory](docs/github-standardization/batch-02-catalog.md)
+- [Batch 3 — Promotions and WhatsApp](docs/github-standardization/batch-03-promotions.md)
+- [Batch 4 — Interactive experiences](docs/github-standardization/batch-04-experiences.md)
+- [Batch 5 — Candles, workshops, and rentals](docs/github-standardization/batch-05-offerings.md)
+- [Batch 6 — Content and public frontend](docs/github-standardization/batch-06-frontend.md)
+- [Batch 7 — Administration and quality](docs/github-standardization/batch-07-administration.md)
+- [Issue #79 — Consolidation and technical approval](https://github.com/arthurSchgg/loja-online/issues/79)
+- [Project vision and briefing differences](docs/vision.md)
+- [Use cases and diagram](docs/use-cases.md)
+- [Data model and initial dictionary](docs/data-model.md)
+- [Existing REST contract and proposed evolution](docs/api-contract-proposal.md)
+- [Provisional Design System and Motion Design](docs/ui-design-system.md)
+- [Test and verification plan](docs/test-plan.md)
+- [Updated Phase 1 technical diagnosis (NOT APPROVED)](docs/phase-1-diagnostic.md)
+- [Updated evidence matrix — 2026-11-09](docs/phase-1-evidence-review-2026-11-09.md)
+- [Transition, approval, and seven-batch checklist](docs/authorization-handoff-checklist.md)
+- [Authorization AUTH-001 — NOT AUTHORIZED](https://github.com/arthurSchgg/loja-online/issues/80)
+- [Current quality gate and CI evidence](docs/phase-1-evidence-review-2026-11-09.md)
+- [GitHub Projects field population plan](docs/project-board-plan.md)
+- [Final review preparation report](docs/review-handoff.md)
+- [Legacy baseline equivalence and preservation](docs/legacy-baseline-crosswalk.md)
 
-**Ordem obrigatória:** consolidar e aprovar especificação → diagnosticar código → aprovar sete lotes de issues → autorização AUTH-001 → iniciar Fase 1. Nenhuma destas aprovações está implícita neste README.
+**Mandatory order:** consolidate and approve specification → diagnose code → approve seven issue batches → AUTH-001 authorization → start Phase 1. None of these approvals are implied by this README.
 
-## Documentos
+## Documents
 
-- [Arquitetura](docs/ARCHITECTURE.md)
-- [Contrato da API](docs/API.md)
-- [Segurança](docs/SECURITY.md)
-- [Experiências](docs/EXPERIENCES.md)
-- [Serviços e velas](docs/OFFERINGS.md)
-- [Conteúdo institucional](docs/CONTENT.md)
-- [Campanhas](docs/CAMPAIGNS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [API Contract](docs/API.md)
+- [Security](docs/SECURITY.md)
+- [Experiences](docs/EXPERIENCES.md)
+- [Services and candles](docs/OFFERINGS.md)
+- [Institutional content](docs/CONTENT.md)
+- [Campaigns](docs/CAMPAIGNS.md)
 - [WhatsApp](docs/WHATSAPP.md)
-- [Testes](docs/TESTING.md)
-- [Implantação](docs/DEPLOYMENT.md)
-- [Docker local e staging HTTPS](docs/LOCAL-STAGING.md)
+- [Testing](docs/TESTING.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Local Docker and HTTPS staging](docs/LOCAL-STAGING.md)
 - [Git Flow](docs/GIT-FLOW.md)
-- [Aprovações necessárias antes da publicação](docs/REVIEW-DECISIONS.md)
-- [Backup e restauração](docs/BACKUP-RECOVERY.md)
-- [Gestão administrativa de marcas e categorias](docs/ADMIN-LOOKUPS.md)
-- [Matriz de testes](docs/TEST-COVERAGE.md)
+- [Required approvals before publishing](docs/REVIEW-DECISIONS.md)
+- [Backup and recovery](docs/BACKUP-RECOVERY.md)
+- [Admin management of brands and categories](docs/ADMIN-LOOKUPS.md)
+- [Test matrix](docs/TEST-COVERAGE.md)
 
-## Situação do projeto
+## Project Status
 
-As funcionalidades principais e os testes automáticos estão integrados em `develop` (PRs #134 e #143–#152). **Não há homologação formal nem aprovação de produção**: faltam revisão integral da especificação e seus IDs RN, aprovação das sete fases, SMTP/TLS externo, E2E do frontend, restauração operacional e validação de dados comerciais. Consultar [diagnóstico atualizado da Fase 1](docs/phase-1-diagnostic.md), [evidências verificadas](docs/phase-1-evidence-review-2026-11-09.md), [AUTH-001 #80](https://github.com/arthurSchgg/loja-online/issues/80) e [HML-001 #112](https://github.com/arthurSchgg/loja-online/issues/112).
+Core features and automated tests are integrated into `develop` (PRs #134 and #143–#152). **There is no formal sign-off or production approval**: full review of the specification and its RN IDs, approval of all seven phases, external SMTP/TLS, frontend E2E, operational backup restore, and commercial data validation are still pending. See [updated Phase 1 diagnosis](docs/phase-1-diagnostic.md), [verified evidence](docs/phase-1-evidence-review-2026-11-09.md), [AUTH-001 #80](https://github.com/arthurSchgg/loja-online/issues/80), and [HML-001 #112](https://github.com/arthurSchgg/loja-online/issues/112).
 
+## AWS (Deployment Proposal)
 
-## AWS (proposta de implantação)
-
-A implantação planejada em ECS Express Mode, RDS PostgreSQL privado e Amplify Hosting para o frontend separado está documentada em [docs/AWS-DEPLOYMENT.md](docs/AWS-DEPLOYMENT.md). O workflow manual [aws-ecr-publish.yml](.github/workflows/aws-ecr-publish.yml) publica apenas uma imagem ECR aprovada, sem provisionar infraestrutura nem executar deploy. Nenhum recurso AWS foi criado; consultar orçamento e gates de homologação antes de ativar.
+The planned deployment on ECS Express Mode, private RDS PostgreSQL, and Amplify Hosting for the separate frontend is documented in [docs/AWS-DEPLOYMENT.md](docs/AWS-DEPLOYMENT.md). The manual workflow [aws-ecr-publish.yml](.github/workflows/aws-ecr-publish.yml) only publishes an approved ECR image, without provisioning infrastructure or running a deploy. No AWS resources have been created; review budget and verification gates before enabling.
