@@ -7,7 +7,6 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -72,7 +71,6 @@ public class AdminEmailOutboxService {
         } catch (Exception ex) { throw new IllegalStateException("Falha de decifragem do email."); }
     }
 
-    @Scheduled(fixedDelayString = "${app.security.email-outbox-poll-ms:30000}")
     @Transactional
     public void deliverPending() {
         if (!configured()) return;
